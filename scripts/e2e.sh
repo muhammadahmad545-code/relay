@@ -163,7 +163,9 @@ shot e2e-updates-row
 dump; if grep -qi "github" /tmp/ui.xml; then fail "Settings does not mention GitHub"; else pass "Settings does not mention GitHub"; fi
 expect "is available" 30 "Check finds the update (test mode)"
 shot e2e-update-available
-tap_desc "Update"; sleep 4
+# Slow the emulator's network (about 14 Mbit/s) so the download is still running when the app is left.
+adb emu network speed hsdpa >/dev/null 2>&1
+tap_desc "Update"; sleep 2
 expect "continues in the background" 15 "the download starts and says it continues in the background"
 shot e2e-update-downloading
 if adb shell dumpsys notification --noredact | grep -q "Updating "; then pass "download progress is in the notification shade"; else fail "download progress is in the notification shade"; fi
@@ -181,3 +183,4 @@ expect "Ready to install" 60 "after leaving the app with the screen off, the upd
 expect "Install update" 10 "Install update is offered"
 expect_not "Update problem" 1 "leaving the app did not turn the download into an error"
 shot e2e-update-ready
+adb emu network speed full >/dev/null 2>&1
