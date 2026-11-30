@@ -148,3 +148,36 @@ tap_desc "Reset to default"; tap_text "Apply"; sleep 2
 scroll_top
 if is_selected_desc "Relay accent"; then pass "Reset to default returns to the app colour"; else fail "Reset to default returns to the app colour"; fi
 adb shell input keyevent KEYCODE_BACK; sleep 1
+
+# Updates: Settings shows "Check for updates" with the version and size and a Check button, and no
+# GitHub wording. Then a real update download (the latest release, via the test intent extra) keeps
+# going while the app is left and the screen is off, and is ready to install afterwards.
+adb shell am force-stop $PKG; sleep 1
+adb shell am start -n $PKG/.MainActivity --ez basalt.update.test true >/dev/null 2>&1; sleep 8
+wait_contains "Settings" 20 >/dev/null
+tap_text "Settings"; sleep 3
+tap_desc "Check" >/dev/null
+expect "Check for updates" 10 "Settings shows Check for updates"
+if has_text " MB"; then pass "the installed version and size are shown"; else fail "the installed version and size are shown"; fi
+shot e2e-updates-row
+dump; if grep -qi "github" /tmp/ui.xml; then fail "Settings does not mention GitHub"; else pass "Settings does not mention GitHub"; fi
+expect "is available" 30 "Check finds the update (test mode)"
+shot e2e-update-available
+tap_desc "Update"; sleep 4
+expect "continues in the background" 15 "the download starts and says it continues in the background"
+shot e2e-update-downloading
+if adb shell dumpsys notification --noredact | grep -q "Updating "; then pass "download progress is in the notification shade"; else fail "download progress is in the notification shade"; fi
+adb shell input keyevent KEYCODE_HOME; sleep 1
+adb shell input keyevent 223; sleep 30
+adb shell input keyevent 224; sleep 2
+adb shell wm dismiss-keyguard >/dev/null 2>&1; sleep 1
+for i in $(seq 1 20); do adb shell dumpsys notification --noredact | grep -q "Update ready" && break; sleep 3; done
+if adb shell dumpsys notification --noredact | grep -q "Update ready"; then pass "an Update ready notification appears"; else fail "an Update ready notification appears"; fi
+adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 6
+wait_contains "Settings" 20 >/dev/null
+tap_text "Settings"; sleep 3
+for i in $(seq 1 6); do has_text "Ready to install" && break; adb shell input swipe 160 450 160 250 300; sleep 1; done
+expect "Ready to install" 60 "after leaving the app with the screen off, the update is ready to install"
+expect "Install update" 10 "Install update is offered"
+expect_not "Update problem" 1 "leaving the app did not turn the download into an error"
+shot e2e-update-ready

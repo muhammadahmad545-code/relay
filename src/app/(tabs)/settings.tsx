@@ -1,18 +1,15 @@
-import { Button, Card, Hero, ListItem, Screen, SectionTitle, TAB_BAR_SPACE, Text, TextField, Toggle, UpdateCard, themePreference, useTheme, useToast, useUpdater } from '@basalt/core';
+import { Button, Card, Hero, ListItem, Screen, SectionTitle, TAB_BAR_SPACE, Text, TextField, Toggle, UpdatesSection, themePreference, useTheme, useToast, useUpdater } from '@basalt/core';
 import { canUseLock } from '@basalt/core/src/lock/LockGate';
-import * as Linking from 'expo-linking';
 import Fingerprint from 'lucide-react-native/icons/fingerprint-pattern';
 import LayoutGrid from 'lucide-react-native/icons/layout-grid';
 import PanelTop from 'lucide-react-native/icons/panel-top';
-import Code from 'lucide-react-native/icons/code';
-import RefreshCw from 'lucide-react-native/icons/refresh-cw';
 import ShieldCheck from 'lucide-react-native/icons/shield-check';
 import Sparkles from 'lucide-react-native/icons/sparkles';
 import Palette from 'lucide-react-native/icons/palette';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { View } from 'react-native';
-import { REPO_URL, UPDATE_SOURCE, autoCopySetting, deviceName, lockSetting, onboardedSetting } from '../../lib/settings';
+import { UPDATE_SOURCE, autoCopySetting, deviceName, lockSetting, onboardedSetting } from '../../lib/settings';
 
 const THEME_LABEL = { system: 'System', light: 'Light', dark: 'Dark' } as const;
 
@@ -96,21 +93,11 @@ export default function Settings() {
       </Card>
 
       <SectionTitle title="Updates" />
-      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-        <View style={{ flex: 1 }}>
-          <Text variant="bodyStrong">Version {updater.currentVersion}</Text>
-          <Text variant="caption" color="textMuted">
-            Updates come from this app’s GitHub releases.
-          </Text>
-        </View>
-        <Button label="Check" icon={RefreshCw} variant="secondary" loading={updater.state.phase === 'checking'} onPress={() => void updater.check()} />
-      </Card>
-      <UpdateCard updater={updater} />
+      <UpdatesSection updater={updater} />
 
       <Card style={{ paddingVertical: spacing.xs }}>
         <ListItem title="Private by design" subtitle="No account, no analytics, no servers. The only request Relay makes to the internet is the update check." icon={ShieldCheck} iconTone="success" />
         <ListItem title="Show the introduction again" icon={Sparkles} chevron onPress={() => onboardedSetting.set(false)} />
-        <ListItem title="Source code" subtitle="MIT licensed on GitHub" icon={Code} chevron onPress={() => void Linking.openURL(REPO_URL)} />
       </Card>
     </Screen>
   );
