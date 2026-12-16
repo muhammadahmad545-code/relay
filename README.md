@@ -10,6 +10,11 @@ Relay is an Android app. The phone runs a small encrypted server on your local n
 
 Pick the file ending in **`-arm64-v8a.apk`**: that is the right one for almost every phone from the last several years. `-armeabi-v7a.apk` is for older 32-bit phones and `-x86_64.apk` for emulators and Chromebooks. Installed apps update themselves to the matching file.
 
+## What's new in 1.6
+
+- **No more lost transfers by accident:** leaving the Send or Receive screen while a file is still moving now asks first (*Keep going* / *Stop and leave*) instead of cancelling it silently.
+- **Progress you can read:** the big ring follows the bytes sent, so one large file moves smoothly instead of jumping from 0 to 100%, and each transfer shows the time left ("about 2 min left").
+
 ## What's new in 1.5
 
 - **Updates keep going in the background:** after you tap Update you can leave the app or let the phone sleep; the download continues (progress is in the notification shade) and a notification says when it is ready to install. Opening the app picks it up where it is.

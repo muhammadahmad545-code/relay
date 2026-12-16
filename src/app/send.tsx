@@ -20,6 +20,8 @@ import RelayTransfer from '../../modules/relay-transfer';
 import { QrScanner } from '../components/QrScanner';
 import { TransferRow } from '../components/TransferRow';
 import { parsePairing } from '../lib/pairing';
+import { overallProgress } from '../lib/progress';
+import { useConfirmLeave } from '../lib/useConfirmLeave';
 import type { Pairing } from '../lib/pairing';
 import { useRelay } from '../lib/store';
 
@@ -83,6 +85,11 @@ export default function Send() {
   );
   const totalBytes = files.reduce((sum, f) => sum + f.size, 0);
   const hasPayload = files.length > 0 || text != null;
+  useConfirmLeave(
+    step.name === 'sending' || step.name === 'connecting',
+    'Stop sending?',
+    'Leaving this screen stops the transfer. Files already delivered stay on the other phone.',
+  );
 
   const pick = async () => {
     setPicking(true);
@@ -242,7 +249,7 @@ export default function Send() {
         <>
           <Card variant={step.name === 'done' && step.failed === 0 ? 'glow' : 'raised'} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
             <Ring
-              progress={outgoing.length ? outgoing.filter((t) => t.status === 'done').length / outgoing.length : step.name === 'done' ? 1 : 0}
+              progress={outgoing.length ? overallProgress(outgoing) : step.name === 'done' ? 1 : 0}
               size={56}
               stroke={6}
               tone={step.name === 'done' && step.failed > 0 ? 'danger' : step.name === 'done' ? 'success' : 'accent'}
@@ -253,7 +260,7 @@ export default function Send() {
               <Text variant="bodyStrong">{step.peer}</Text>
               <Text variant="caption" color={step.name === 'done' && step.failed > 0 ? 'danger' : 'textMuted'}>
                 {step.name === 'sending'
-                  ? 'Sending · encrypted'
+                  ? `Sending · ${Math.round(overallProgress(outgoing) * 100)}% · encrypted`
                   : step.failed === 0
                     ? `All ${step.sent} item${step.sent === 1 ? '' : 's'} delivered`
                     : `${step.sent} delivered, ${step.failed} failed`}

@@ -1,5 +1,6 @@
 import { Card, ProgressBar, Text, formatBytes, formatSpeed, useTheme, useToast } from '@basalt/core';
 import { openReceived } from '../lib/open';
+import { timeLeft } from '../lib/progress';
 import ArrowDownLeft from 'lucide-react-native/icons/arrow-down-left';
 import ArrowUpRight from 'lucide-react-native/icons/arrow-up-right';
 import CircleAlert from 'lucide-react-native/icons/circle-exclamation-point';
@@ -21,7 +22,10 @@ export function TransferRow({ transfer }: { transfer: LiveTransfer }) {
   let detail: string;
   if (transfer.status === 'failed') detail = transfer.error ?? 'Failed';
   else if (transfer.status === 'done') detail = `${transfer.direction === 'in' ? 'Received · tap to open' : 'Sent'} · ${formatBytes(transfer.size)}`;
-  else detail = `${formatBytes(transfer.bytes)} of ${formatBytes(transfer.size)} · ${formatSpeed(transfer.bytes / seconds)}`;
+  else {
+    const left = timeLeft(transfer.bytes, transfer.size, seconds);
+    detail = `${formatBytes(transfer.bytes)} of ${formatBytes(transfer.size)} · ${formatSpeed(transfer.bytes / seconds)}${left ? ` · ${left}` : ''}`;
+  }
 
   return (
     <Card

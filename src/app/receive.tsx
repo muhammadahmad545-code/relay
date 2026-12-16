@@ -1,5 +1,6 @@
 import { Appear, Badge, Button, Card, Header, ListItem, Pressable, Screen, SegmentedControl, Text, toMessage, useTheme, useToast } from '@basalt/core';
 import { useRouter } from 'expo-router';
+import { useConfirmLeave } from '../lib/useConfirmLeave';
 import * as Clipboard from 'expo-clipboard';
 import * as DocumentPicker from 'expo-document-picker';
 import { useKeepAwake } from 'expo-keep-awake';
@@ -88,6 +89,11 @@ export default function Receive() {
   const address = session?.addresses[Math.min(addressIndex, Math.max(0, (session?.addresses.length ?? 1) - 1))];
   const url = session && address ? buildPairingUrl(address, session.port, session.key) : null;
   const live = useMemo(() => Object.values(transfers).sort((a, b) => b.startedAt - a.startedAt), [transfers]);
+  useConfirmLeave(
+    live.some((t) => t.status === 'active'),
+    'Stop receiving?',
+    'A file is still arriving. Leaving this screen stops it; files already received stay in Downloads/Relay.',
+  );
 
   const addFiles = async () => {
     setBusy(true);
