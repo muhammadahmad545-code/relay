@@ -1,24 +1,53 @@
-<p align="center"><img src="assets/icon.png" width="112" alt="Relay logo: a paper plane leaving a dotted trail from a sending device"></p>
+<p align="center"><img src="assets/icon.png" width="112" alt="Relay icon: a paper plane leaving a dotted trail"></p>
 
-# Relay
+<h1 align="center">Relay</h1>
 
-Send files and text between nearby devices with no internet, no account and no cloud. Phone to phone, or phone to any laptop browser.
+<p align="center"><b>Send files and text to a nearby phone or laptop. No internet, no account, no cloud.</b><br>
+The phone becomes a small encrypted server, so the laptop needs nothing but a browser.</p>
 
-Relay is an Android app. The phone runs a small encrypted server on your local network for as long as the Receive screen is open; the other device talks to it directly.
+<p align="center">
+<a href="https://github.com/muhammadahmad545-code/relay/releases/latest"><img src="https://img.shields.io/github/v/release/muhammadahmad545-code/relay?label=Download%20APK&style=for-the-badge&color=0f766e" alt="Download the latest APK"></a>
+<a href="https://github.com/muhammadahmad545-code/relay/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/muhammadahmad545-code/relay/build.yml?branch=main&style=for-the-badge&label=build%20and%20tests" alt="Build and test status"></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-0f766e?style=for-the-badge" alt="MIT licence"></a>
+</p>
 
-**[Download the latest APK](https://github.com/muhammadahmad545-code/relay/releases/latest)**
+<p align="center">
+<img src="docs/screenshots/receive.png" width="24%" alt="Receive: the QR code and address other devices use to connect">
+<img src="docs/screenshots/receiving.png" width="24%" alt="Files arriving from a laptop, with speed and progress">
+<img src="docs/screenshots/history.png" width="24%" alt="History of received files with totals">
+<img src="docs/screenshots/home-dark.png" width="24%" alt="Home in the dark theme, with this week's transfers">
+</p>
+<p align="center"><img src="docs/screenshots/laptop.png" width="97%" alt="The laptop page, sending a video to the phone"></p>
+<p align="center"><sub>Real screens: the app on an Android emulator and its laptop page in Chrome, during one real transfer of test files.</sub></p>
 
-Pick the file ending in **`-arm64-v8a.apk`**: that is the right one for almost every phone from the last several years. `-armeabi-v7a.apk` is for older 32-bit phones and `-x86_64.apk` for emulators and Chromebooks. Installed apps update themselves to the matching file.
+## Why it is interesting
 
-## What it does
+- **Nothing to install on the laptop.** The phone serves the whole client as one page. The page shows a code, the phone scans it, and the session key reaches that browser locked, so nobody else on the network can read it.
+- **The encryption works where browsers switch theirs off.** Built-in browser cryptography is disabled on local `http://` pages, so Relay brings audited pure-JavaScript AES-GCM and P-256, and tests them against OpenSSL.
+- **File data never crosses the JavaScript bridge.** A Kotlin module decrypts each 512 KB piece and writes it straight to disk, so large files do not fill the app's memory.
+- **Made for bad Wi-Fi.** A dropped connection resumes from the last piece received, right up to the final step, and a foreground service keeps going with the screen off.
+- **Tested like another device would use it.** Every code change installs the app on an emulator, reads the QR code from a screenshot, uploads a file through the real encrypted protocol and compares it byte for byte.
 
-- **Phone to phone.** One phone shows a QR code, the other scans it and sends files of any type and size, or the text on its clipboard.
-- **Phone to laptop, with nothing installed on the laptop.** Type the phone's address into any browser. The page shows a code; scan it with the phone and the browser is linked. Drag files in to send them to the phone, or download what the phone shares.
-- **Works without a router.** Turn on the phone's hotspot and connect the other device to it. Mobile data is never used.
-- **Resumes after drops.** Files move in 512 KB chunks. If the connection breaks, the sender asks the receiver where it got to and continues from there.
-- **Encrypted end to end.** Every file, file name and text is encrypted with AES-256-GCM using a one-time key that exists only for the session.
-- **Updates itself.** The app checks this repository's releases, downloads the new APK, verifies its SHA-256 and hands it to the Android installer.
-- **Transfer history** stored on the phone only. Received files land in `Downloads/Relay`.
+## Install
+
+1. Download **`relay-<version>-arm64-v8a.apk`** from the [latest release](https://github.com/muhammadahmad545-code/relay/releases/latest). It fits almost every phone from the last several years; `armeabi-v7a` is for older 32-bit phones.
+2. Open it and allow the install.
+3. Tap **Receive** on one phone and **Send** on the other, or open the address Relay shows in a laptop's browser.
+
+New versions are offered inside the app. See the [changelog](CHANGELOG.md) for what changed.
+
+## Features
+
+- **Phone to phone**: one phone shows a QR code, the other scans it and sends files of any type, or the text on its clipboard.
+- **Phone to laptop, both ways**: drag files onto the page to send them to the phone, or download what the phone shares.
+- **Works without a router**: turn on one phone's hotspot and connect the other device to it. Mobile data is never used for a transfer.
+- **Follows the network**: change Wi-Fi or turn on the hotspot while Receive is open and the code updates by itself.
+- **Share from any app**: send photos or text to Relay from the Android share sheet.
+- **Quick to reach**: a Quick Settings tile and icon shortcuts open Receive in one tap.
+- **History** with search, totals, and share or delete for received files. Files land in `Downloads/Relay`.
+- **App lock** with fingerprint, face or screen lock, which also hides Relay from screenshots.
+- **Your style**: light and dark themes, accent colours, fonts, text size and reduced motion.
+- **Updates itself** from this repository's releases, checking each download's SHA-256 before installing.
 
 ## How the security works
 
@@ -49,7 +78,8 @@ plugins/                     Config plugin that wires release signing into the G
 - **React Native 0.88 + Expo SDK 58** (New Architecture), TypeScript, Expo Router.
 - **Custom native module in Kotlin** using the Expo Modules API. File data never crosses the JavaScript bridge: the server decrypts chunks and writes them to disk natively, then moves the finished file into the public Downloads folder through MediaStore, which needs no storage permission.
 - **[Basalt Core](https://github.com/muhammadahmad545-code/basalt-core)** provides the theme, UI kit, settings store and self-updater shared by all Basalt apps.
-- **Tests** cover the wire protocol end to end against a reference server built on Node's OpenSSL bindings: interoperability of the bundled cryptography, multi-chunk transfers, resume after a dropped connection, cancellation, browser linking, and rejection of a browser that tries to collect someone else's key.
+- **21 unit and protocol tests.** The protocol tests run the laptop client against a reference server built on Node's OpenSSL bindings: multi-chunk transfers, resuming after a dropped connection, cancelling, linking, replayed requests, and a browser that tries to collect someone else's key.
+- **End-to-end tests** then drive the finished app on an Android emulator before a change counts as passing.
 
 ## Permissions
 
@@ -84,6 +114,17 @@ npx expo run:android
 
 Pushing a tag `vX.Y.Z` that matches `package.json` builds a signed APK in GitHub Actions and publishes it as a release.
 
-## License
+## Part of Basalt
 
-MIT
+Relay belongs to **Basalt**, a family of offline Android apps that share one design and one update system:
+[Nearchat](https://github.com/muhammadahmad545-code/nearchat) ·
+[Gymdesk](https://github.com/muhammadahmad545-code/gymdesk) ·
+[Autopilot](https://github.com/muhammadahmad545-code/autopilot) ·
+[Notivault](https://github.com/muhammadahmad545-code/notivault) ·
+[Scanly](https://github.com/muhammadahmad545-code/scanly) ·
+[Clocked](https://github.com/muhammadahmad545-code/clocked) ·
+[Plania](https://github.com/muhammadahmad545-code/plania)
+
+## Licence
+
+[MIT](LICENSE)
