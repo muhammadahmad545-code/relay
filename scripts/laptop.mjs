@@ -13,7 +13,7 @@ if (!key) throw new Error('no key in the pairing code');
 const phone = (name) => writeFileSync(`${out}/${name}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64 * 1024 * 1024 }));
 
 const browser = await chromium.launch({ channel: 'chrome' });
-const page = await browser.newPage({ viewport: { width: 1100, height: 700 }, deviceScaleFactor: 2, colorScheme: 'dark' });
+const page = await browser.newPage({ viewport: { width: 1100, height: 860 }, deviceScaleFactor: 2, colorScheme: 'dark' });
 
 // Without a key the page shows the code the phone scans.
 await page.goto(`http://127.0.0.1:${port}/`);
@@ -42,6 +42,7 @@ await page.waitForTimeout(2500);
 // A bigger file, caught on both screens while it is moving.
 await page.setInputFiles('#pick', `${files}/Wedding video.mp4`);
 await page.waitForFunction(() => parseFloat(document.querySelector('#send-list .row .bar').style.width) >= 35, null, { timeout: 180_000 });
+await page.evaluate(() => window.scrollTo(0, 0));
 await page.screenshot({ path: `${out}/laptop.png` });
 phone('receiving');
 await page.waitForFunction(() => document.querySelector('#send-list .row').dataset.state === 'done', null, { timeout: 300_000 });

@@ -71,9 +71,9 @@ export default function Home() {
             <Text variant="caption" color="textMuted">
               {formatBytes(week.bytesIn)} received · {formatBytes(week.bytesOut)} sent
             </Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xs }}>
               <ShieldCheck size={14} color={colors.success} />
-              <Text variant="caption" color="success">
+              <Text variant="caption" color="success" style={{ flex: 1 }}>
                 All of it encrypted, none of it uploaded
               </Text>
             </View>

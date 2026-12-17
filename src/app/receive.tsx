@@ -212,8 +212,8 @@ export default function Receive() {
           <Card variant="glow" style={{ alignItems: 'center', gap: spacing.lg }}>
             <Pressable accessibilityRole="imagebutton" accessibilityLabel="Pairing QR code. Tap to show it full screen." onPress={() => setFullscreen(true)} style={{ padding: spacing.lg, backgroundColor: '#FFFFFF', borderRadius: radius.lg }}>
               <QRCode value={url} size={212} backgroundColor="#FFFFFF" color="#0B0D10" ecl="M" />
-              <View style={{ position: 'absolute', right: 8, bottom: 8 }}>
-                <Maximize2 size={16} color="#0B0D10" />
+              <View style={{ position: 'absolute', right: 1, bottom: 1 }}>
+                <Maximize2 size={14} color="#0B0D10" />
               </View>
             </Pressable>
             <View style={{ gap: 4, alignItems: 'center' }}>

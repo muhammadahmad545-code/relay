@@ -12,6 +12,7 @@ The main changes in each version of Relay, newest first. Signed APKs are on the 
 - **Laptop page:** drop files anywhere on the page, and get a warning before closing it during a transfer.
 - **Steadier with the screen off:** Wi-Fi stays at full speed on Android 10 to 13.
 - **Safer sharing:** another app can no longer ask Relay to send Relay's own private files.
+- **Easier to read:** scrolled content no longer shows through behind the clock, and the QR code has no icon over its corner.
 - Totals in History and "This week" count every transfer, not only the latest 200, and several labels read better.
 
 ## 1.6
