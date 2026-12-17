@@ -2,6 +2,8 @@ package expo.modules.relaytransfer
 
 import android.content.ContentValues
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -31,6 +33,17 @@ object RelayFiles {
 
   fun clearTemp(context: Context) {
     tempDir(context).listFiles()?.forEach { it.delete() }
+  }
+
+  /**
+   * Removes copies left behind when Android closed the app mid-transfer (files picked to send, files
+   * shared from other apps, half-received files). Only touches files older than [before], so anything
+   * added by the current run is safe.
+   */
+  fun clearLeftovers(context: Context, before: Long) {
+    for (name in listOf("relay-incoming", "shared", "DocumentPicker")) {
+      File(context.cacheDir, name).walkBottomUp().forEach { if (it.isFile && it.lastModified() < before) it.delete() }
+    }
   }
 
   /** Moves a finished transfer into the public Downloads/Relay folder. Returns the saved location. */
@@ -74,15 +87,34 @@ object RelayFiles {
     return Uri.fromFile(target)
   }
 
+  /**
+   * Interfaces that lead to the mobile operator or a VPN. Android is asked first, because the names
+   * differ by chip maker (rmnet on Qualcomm, ccmni on MediaTek, seth_lte on Unisoc) and operators
+   * hand out private-looking 10.x addresses that no nearby device can reach.
+   */
+  private fun farInterfaces(context: Context): Set<String> = try {
+    val manager = context.getSystemService(ConnectivityManager::class.java)
+    @Suppress("DEPRECATION")
+    manager.allNetworks.filter { network ->
+      val can = manager.getNetworkCapabilities(network)
+      can != null && (can.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) || can.hasTransport(NetworkCapabilities.TRANSPORT_VPN))
+    }.mapNotNull { manager.getLinkProperties(it)?.interfaceName?.lowercase() }.toSet()
+  } catch (e: Exception) {
+    emptySet()
+  }
+
+  private val FAR_NAMES = listOf("rmnet", "ccmni", "ccemni", "seth_", "pdp", "v4-", "dummy", "tun", "ppp", "wg", "ipsec")
+
   /** IPv4 addresses other devices on the same network (or this phone's hotspot) can reach. Wi-Fi first. */
-  fun localAddresses(): List<String> {
+  fun localAddresses(context: Context): List<String> {
+    val far = farInterfaces(context)
     val found = mutableListOf<Pair<Int, String>>()
     try {
       val interfaces = NetworkInterface.getNetworkInterfaces() ?: return emptyList()
       for (nif in interfaces) {
         if (!nif.isUp || nif.isLoopback) continue
         val name = nif.name.lowercase()
-        if (name.startsWith("rmnet") || name.startsWith("dummy") || name.startsWith("tun")) continue
+        if (name in far || FAR_NAMES.any { name.startsWith(it) }) continue
         val rank = when {
           name.startsWith("wlan") -> 0
           name.startsWith("ap") || name.startsWith("swlan") || name.startsWith("softap") -> 1

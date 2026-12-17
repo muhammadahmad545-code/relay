@@ -2,9 +2,11 @@ import { create } from 'zustand';
 import RelayTransfer from '../../modules/relay-transfer';
 import type { TransferEvent } from '../../modules/relay-transfer';
 import * as Clipboard from 'expo-clipboard';
-import { addHistory, clearHistory, forgetFile, listHistory } from './history';
+import { NO_TOTALS, addHistory, clearHistory, forgetFile, historyTotals, listHistory } from './history';
 import { autoCopySetting } from './settings';
-import type { HistoryEntry } from './history';
+import type { HistoryEntry, HistoryTotals } from './history';
+
+const WEEK = 7 * 86_400_000;
 
 export interface LiveTransfer extends TransferEvent {
   startedAt: number;
@@ -22,6 +24,7 @@ interface RelayState {
   texts: ReceivedText[];
   peers: string[];
   history: HistoryEntry[];
+  totals: HistoryTotals;
   historyError: string | null;
   loadHistory: () => Promise<void>;
   wipeHistory: () => Promise<void>;
@@ -34,21 +37,23 @@ export const useRelay = create<RelayState>((set) => ({
   texts: [],
   peers: [],
   history: [],
+  totals: NO_TOTALS,
   historyError: null,
   loadHistory: async () => {
     try {
-      set({ history: await listHistory(), historyError: null });
+      const [history, totals] = await Promise.all([listHistory(), historyTotals(Date.now() - WEEK)]);
+      set({ history, totals, historyError: null });
     } catch {
       set({ historyError: 'History could not be loaded.' });
     }
   },
   forgetFile: async (id) => {
     await forgetFile(id);
-    set((state) => ({ history: state.history.map((h) => (h.id === id ? { ...h, savedUri: null } : h)) }));
+    await useRelay.getState().loadHistory();
   },
   wipeHistory: async () => {
     await clearHistory();
-    set({ history: [] });
+    set({ history: [], totals: NO_TOTALS });
   },
   resetSession: () => set({ transfers: {}, texts: [], peers: [] }),
 }));

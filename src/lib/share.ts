@@ -9,9 +9,9 @@ export interface SharedPayload {
 let pending: SharedPayload | null = null;
 
 /** Read what was shared to Relay (if anything) and keep it for the Send screen to pick up. */
-export function collectShare(): SharedPayload | null {
+export async function collectShare(): Promise<SharedPayload | null> {
   try {
-    const items = RelayTransfer.takeSharedItems();
+    const items = await RelayTransfer.takeSharedItems();
     if (items && (items.text || items.files.length > 0 || items.failed.length > 0)) {
       pending = items;
       return items;

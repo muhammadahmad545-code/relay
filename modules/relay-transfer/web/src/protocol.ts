@@ -268,12 +268,24 @@ export class RelayClient {
           await this.fail(response, 'The phone rejected the data.');
         }
       }
-      const done = await this.request('POST', `/api/transfers/${id}/complete`, seal(this.key, `complete:${id}`, encoder.encode('{}')), signal);
+      const done = await this.finish(id, signal);
       if (!done.ok) await this.fail(done, 'The phone could not save the file.');
       onProgress?.(source.size, source.size);
     } catch (error) {
       this.request('POST', `/api/transfers/${id}/cancel`, seal(this.key, `cancel:${id}`, encoder.encode('{}'))).catch(() => {});
       throw error;
+    }
+  }
+
+  /** The last step survives a dropped connection too: asking again is safe, the phone saves a file once. */
+  private async finish(id: string, signal?: AbortSignal): Promise<Response> {
+    for (let attempts = 0; ; ) {
+      try {
+        return await this.request('POST', `/api/transfers/${id}/complete`, seal(this.key, `complete:${id}`, encoder.encode('{}')), signal);
+      } catch (error) {
+        if (signal?.aborted || ++attempts > MAX_RETRIES) throw error;
+        await sleep(400 * attempts * attempts);
+      }
     }
   }
 

@@ -57,8 +57,11 @@ class RelayTransferModule : Module() {
 
     Events("onTransfer", "onText", "onPeer", "onSessionEnded", "onShare")
 
-    /** Something shared to Relay from another app, if the current launch came from the share sheet. */
-    Function("takeSharedItems") {
+    /**
+     * Something shared to Relay from another app, if the current launch came from the share sheet.
+     * Async, because copying a large video takes a while and must not freeze the app.
+     */
+    AsyncFunction("takeSharedItems") {
       val intent = appContext.currentActivity?.intent
       if (ShareIntake.isShare(intent)) ShareIntake.take(context, intent!!) else null
     }
@@ -72,6 +75,8 @@ class RelayTransferModule : Module() {
     }
 
     OnCreate {
+      val startedAt = System.currentTimeMillis() - 2_000
+      worker.execute { runCatching { RelayFiles.clearLeftovers(context, startedAt) } }
       TransferService.onTimeoutListener = {
         stopServer()
         sendGeneration.incrementAndGet()
@@ -81,7 +86,7 @@ class RelayTransferModule : Module() {
 
     Constant("chunkBytes") { RelayFiles.CHUNK_BYTES }
 
-    Function("getLocalAddresses") { RelayFiles.localAddresses() }
+    Function("getLocalAddresses") { RelayFiles.localAddresses(context) }
 
     Function("isRunning") { server != null }
 
@@ -117,7 +122,7 @@ class RelayTransferModule : Module() {
         runCatching { ReceiveTileService.refresh(context, true) }
         promise.resolve(mapOf(
           "port" to running.listeningPort,
-          "addresses" to RelayFiles.localAddresses(),
+          "addresses" to RelayFiles.localAddresses(context),
           "key" to RelayCrypto.encodeKey(key)
         ))
       }

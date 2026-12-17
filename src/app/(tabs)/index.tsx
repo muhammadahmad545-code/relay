@@ -7,12 +7,10 @@ import History from 'lucide-react-native/icons/rotate-ccw-clock';
 import QrCode from 'lucide-react-native/icons/qr-code';
 import ScanLine from 'lucide-react-native/icons/scan-line';
 import ShieldCheck from 'lucide-react-native/icons/shield-check';
-import React, { useMemo } from 'react';
+import React from 'react';
 import { View } from 'react-native';
 import { UPDATE_SOURCE } from '../../lib/settings';
 import { useRelay } from '../../lib/store';
-
-const WEEK = 7 * 86_400_000;
 
 export default function Home() {
   const { colors, spacing, radius } = useTheme();
@@ -20,13 +18,8 @@ export default function Home() {
   const updater = useUpdater({ source: UPDATE_SOURCE });
   const history = useRelay((s) => s.history);
 
-  const week = useMemo(() => {
-    const since = Date.now() - WEEK;
-    const recent = history.filter((h) => h.createdAt > since && h.status === 'done');
-    const bytesIn = recent.filter((h) => h.direction === 'in').reduce((n, h) => n + h.size, 0);
-    const bytesOut = recent.filter((h) => h.direction === 'out').reduce((n, h) => n + h.size, 0);
-    return { count: recent.length, bytesIn, bytesOut, total: bytesIn + bytesOut };
-  }, [history]);
+  const totals = useRelay((s) => s.totals);
+  const week = { count: totals.weekCount, bytesIn: totals.weekIn, bytesOut: totals.weekOut, total: totals.weekIn + totals.weekOut };
 
   return (
     <Screen aurora bottomSpace={TAB_BAR_SPACE}>
@@ -70,7 +63,7 @@ export default function Home() {
           <Ring progress={week.total ? week.bytesIn / week.total : 0} size={96} stroke={10}>
             <Text variant="heading">{week.count}</Text>
             <Text variant="caption" color="textMuted">
-              files
+              {week.count === 1 ? 'file' : 'files'}
             </Text>
           </Ring>
           <View style={{ flex: 1, gap: 4 }}>

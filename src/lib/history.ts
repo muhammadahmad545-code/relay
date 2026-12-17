@@ -69,7 +69,42 @@ export async function addHistory(entry: HistoryEntry): Promise<void> {
   );
 }
 
-export async function listHistory(limit = 200): Promise<HistoryEntry[]> {
+export interface HistoryTotals {
+  files: number;
+  bytes: number;
+  failed: number;
+  keptCount: number;
+  keptBytes: number;
+  weekCount: number;
+  weekIn: number;
+  weekOut: number;
+}
+
+export const NO_TOTALS: HistoryTotals = { files: 0, bytes: 0, failed: 0, keptCount: 0, keptBytes: 0, weekCount: 0, weekIn: 0, weekOut: 0 };
+
+/** Totals over the whole history, not only the rows the list shows. */
+export async function historyTotals(weekStart: number): Promise<HistoryTotals> {
+  const database = await db();
+  const row = await database.getFirstAsync<HistoryTotals>(
+    `SELECT
+      COALESCE(SUM(status = 'done'), 0) AS files,
+      COALESCE(SUM(CASE WHEN status = 'done' THEN size END), 0) AS bytes,
+      COALESCE(SUM(status = 'failed'), 0) AS failed,
+      COALESCE(SUM(status = 'done' AND direction = 'in' AND saved_uri IS NOT NULL), 0) AS keptCount,
+      COALESCE(SUM(CASE WHEN status = 'done' AND direction = 'in' AND saved_uri IS NOT NULL THEN size END), 0) AS keptBytes,
+      COALESCE(SUM(status = 'done' AND created_at > $since), 0) AS weekCount,
+      COALESCE(SUM(CASE WHEN status = 'done' AND direction = 'in' AND created_at > $since THEN size END), 0) AS weekIn,
+      COALESCE(SUM(CASE WHEN status = 'done' AND direction = 'out' AND created_at > $since THEN size END), 0) AS weekOut
+    FROM history`,
+    { $since: weekStart },
+  );
+  return row ?? NO_TOTALS;
+}
+
+/** How many of the newest transfers the app lists. */
+export const LIST_LIMIT = 300;
+
+export async function listHistory(limit = LIST_LIMIT): Promise<HistoryEntry[]> {
   const database = await db();
   const rows = await database.getAllAsync<Row>('SELECT * FROM history ORDER BY created_at DESC LIMIT ?', [limit]);
   return rows.map(toEntry);

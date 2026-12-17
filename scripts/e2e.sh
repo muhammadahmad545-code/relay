@@ -41,8 +41,22 @@ code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 http://127.0.0.1:1876
 adb shell "am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'shared from another app' dev.basalt.relay"
 sleep 6
 expect "shared from another app" 15 "text shared from another app opens in Send"
+expect "Text, ready to send" 5 "text on its own is described as text, not as 0 files"
 shot e2e-share
 adb shell input keyevent KEYCODE_BACK; sleep 2
+
+# Share a file into Relay, then try to make Relay send one of its own private files.
+share_file() { adb shell "am start -a android.intent.action.SEND -t application/octet-stream --eu android.intent.extra.STREAM '$1' dev.basalt.relay" >/dev/null; sleep 6; }
+share_file "file:///sdcard/Download/Relay/e2e-transfer.bin"
+expect "e2e-transfer.bin" 15 "a file shared from another app opens in Send"
+expect "1 file · 1.5 MB" 5 "the shared file has the right size"
+shot e2e-share-file
+adb shell input keyevent KEYCODE_BACK; sleep 2
+share_file "file:///data/data/dev.basalt.relay/files/SQLite/relay.db"
+expect_not "relay.db" 2 "another app cannot make Relay send its private files"
+shot e2e-share-private
+adb shell input keyevent KEYCODE_BACK; sleep 2
+wait_contains "Home" 3 >/dev/null || { adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 5; }
 
 # Launcher shortcuts (long-press the icon): Receive and Send.
 adb shell dumpsys shortcut > "$OUT/shortcuts.txt" 2>/dev/null
@@ -170,38 +184,45 @@ dump; if grep -qi "github" /tmp/ui.xml; then fail "Settings does not mention Git
 # GitHub's API sometimes rate-limits the shared CI address; wait and check again.
 for i in 1 2 3; do
   wait_contains "is available" 10 && break
-  if has_text "Update problem"; then tap_text "Dismiss"; sleep 20; tap_desc "Check" >/dev/null || tap_text "Check"; sleep 5; fi
+  if [ "$i" -lt 3 ] && has_text "Update problem"; then tap_text "Dismiss"; sleep 20; tap_desc "Check" >/dev/null || tap_text "Check"; sleep 5; fi
 done
-expect "is available" 30 "Check finds the update (test mode)"
-shot e2e-update-available
-# Slow the emulator's network (about 14 Mbit/s) so the download is still running when the app is left.
-adb emu network speed hsdpa >/dev/null 2>&1
-tap_desc "Update"; sleep 2
-# On the CI network the whole APK can arrive within a second or two, so either the downloading
-# state or the finished state counts as a good start; what matters is that it never errors.
-if wait_contains "continues in the background" 5; then
-  pass "the download starts and says it continues in the background"
-  shot e2e-update-downloading
-  if adb shell dumpsys notification --noredact | grep -qE "Updating |Update ready"; then pass "download progress is in the notification shade"; else fail "download progress is in the notification shade"; fi
-elif has_text "Ready to install"; then
-  pass "the download finished straight away (fast network)"
-  shot e2e-update-downloading
+# Only GitHub's exact rate-limit answer skips the download; any other update problem still fails.
+if ! has_text "is available" && has_text "The update server is busy right now"; then
+  shot e2e-update-rate-limited
+  echo "::warning title=Update test skipped::GitHub rate-limited this runner, so the update download was not tested in this run."
+  echo "E2E SKIP: update download (GitHub rate-limited this runner)"
 else
-  fail "the download starts (saw neither downloading nor ready)"
-  shot fail-update-download
+  expect "is available" 30 "Check finds the update (test mode)"
+  shot e2e-update-available
+  # Slow the emulator's network (about 14 Mbit/s) so the download is still running when the app is left.
+  adb emu network speed hsdpa >/dev/null 2>&1
+  tap_desc "Update"; sleep 2
+  # On the CI network the whole APK can arrive within a second or two, so either the downloading
+  # state or the finished state counts as a good start; what matters is that it never errors.
+  if wait_contains "continues in the background" 5; then
+    pass "the download starts and says it continues in the background"
+    shot e2e-update-downloading
+    if adb shell dumpsys notification --noredact | grep -qE "Updating |Update ready"; then pass "download progress is in the notification shade"; else fail "download progress is in the notification shade"; fi
+  elif has_text "Ready to install"; then
+    pass "the download finished straight away (fast network)"
+    shot e2e-update-downloading
+  else
+    fail "the download starts (saw neither downloading nor ready)"
+    shot fail-update-download
+  fi
+  adb shell input keyevent KEYCODE_HOME; sleep 1
+  adb shell input keyevent 223; sleep 30
+  adb shell input keyevent 224; sleep 2
+  adb shell wm dismiss-keyguard >/dev/null 2>&1; sleep 1
+  for i in $(seq 1 20); do adb shell dumpsys notification --noredact | grep -q "Update ready" && break; sleep 3; done
+  if adb shell dumpsys notification --noredact | grep -q "Update ready"; then pass "an Update ready notification appears"; else fail "an Update ready notification appears"; fi
+  adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 6
+  wait_contains "Settings" 20 >/dev/null
+  tap_text "Settings"; sleep 3
+  for i in $(seq 1 6); do has_text "Ready to install" && break; adb shell input swipe 160 450 160 250 300; sleep 1; done
+  expect "Ready to install" 60 "after leaving the app with the screen off, the update is ready to install"
+  expect "Install update" 10 "Install update is offered"
+  expect_not "Update problem" 1 "leaving the app did not turn the download into an error"
+  shot e2e-update-ready
+  adb emu network speed full >/dev/null 2>&1
 fi
-adb shell input keyevent KEYCODE_HOME; sleep 1
-adb shell input keyevent 223; sleep 30
-adb shell input keyevent 224; sleep 2
-adb shell wm dismiss-keyguard >/dev/null 2>&1; sleep 1
-for i in $(seq 1 20); do adb shell dumpsys notification --noredact | grep -q "Update ready" && break; sleep 3; done
-if adb shell dumpsys notification --noredact | grep -q "Update ready"; then pass "an Update ready notification appears"; else fail "an Update ready notification appears"; fi
-adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 6
-wait_contains "Settings" 20 >/dev/null
-tap_text "Settings"; sleep 3
-for i in $(seq 1 6); do has_text "Ready to install" && break; adb shell input swipe 160 450 160 250 300; sleep 1; done
-expect "Ready to install" 60 "after leaving the app with the screen off, the update is ready to install"
-expect "Install update" 10 "Install update is offered"
-expect_not "Update problem" 1 "leaving the app did not turn the download into an error"
-shot e2e-update-ready
-adb emu network speed full >/dev/null 2>&1

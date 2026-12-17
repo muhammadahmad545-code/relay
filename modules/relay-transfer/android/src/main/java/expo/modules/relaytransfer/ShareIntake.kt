@@ -41,6 +41,19 @@ object ShareIntake {
     return uri.lastPathSegment?.substringAfterLast('/') ?: "file"
   }
 
+  /**
+   * Relay can read its own private files, so another app could name one of them in a share to get it
+   * sent out. Only accept files that belong to someone else or sit in shared storage.
+   */
+  private fun isSafe(context: Context, uri: Uri): Boolean = when (uri.scheme) {
+    "content" -> uri.authority?.substringAfterLast('@')?.startsWith(context.packageName) != true
+    "file" -> {
+      val path = uri.path?.let { File(it).canonicalPath }
+      path != null && listOf(context.dataDir, File("/data/data/${context.packageName}")).none { path.startsWith(it.canonicalPath) }
+    }
+    else -> false
+  }
+
   /** Returns the shared text and copied files, and marks the intent so it is handled only once. */
   fun take(context: Context, intent: Intent): Map<String, Any?> {
     intent.putExtra(CONSUMED, true)
@@ -51,6 +64,7 @@ object ShareIntake {
     for ((i, uri) in streams(intent).withIndex()) {
       val name = RelayFiles.sanitizeName(displayName(context, uri))
       try {
+        if (!isSafe(context, uri)) throw SecurityException("not shareable")
         val target = File(dir, "${System.currentTimeMillis()}-$i-$name")
         val input = context.contentResolver.openInputStream(uri) ?: throw IllegalStateException("unreadable")
         input.use { source -> target.outputStream().use { source.copyTo(it, 256 * 1024) } }

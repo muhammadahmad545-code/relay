@@ -68,6 +68,15 @@ test('upload resumes without duplicating data when the connection drops mid-tran
   assert.ok(saved && saved.data.equals(data));
 });
 
+test('upload succeeds, once, when the connection drops after the file was saved', async () => {
+  const data = randomBytes(CHUNK + 5);
+  ref.dropAfterComplete = 1;
+  await client.upload(sourceOf('last-step.bin', data));
+  const saved = [...ref.received.values()].filter((f) => f.name === 'last-step.bin');
+  assert.equal(saved.length, 1);
+  assert.ok(saved[0].data.equals(data));
+});
+
 test('download reassembles a shared file and text is delivered', async () => {
   const data = randomBytes(CHUNK + 999);
   ref.outbox.push({ id: 'f1', kind: 'file', name: 'doc.pdf', mime: 'application/pdf', data, text: null });

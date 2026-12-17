@@ -43,6 +43,8 @@ export interface ReferenceServer {
   outbox: { id: string; kind: 'file' | 'text'; name: string; mime: string; data: Buffer; text: string | null }[];
   /** Make the next N chunk uploads drop the connection after the data was stored. */
   dropAfterStore: number;
+  /** Make the next N completed uploads drop the connection after the file was saved. */
+  dropAfterComplete: number;
   acks: { id: string; ok: boolean; error: string }[];
   /** What the phone does after scanning a browser's link code. Mirrors RelayCrypto.linkResponse. */
   link(code: string): void;
@@ -80,6 +82,7 @@ export async function startReferenceServer(html?: string): Promise<ReferenceServ
     texts: [],
     outbox: [],
     dropAfterStore: 0,
+    dropAfterComplete: 0,
     acks: [],
     link: (code: string) => {
       const [, id, pub] = /^relay-link:([A-Za-z0-9_-]{12}):([A-Za-z0-9_-]{87})$/.exec(code) ?? [];
@@ -132,6 +135,10 @@ export async function startReferenceServer(html?: string): Promise<ReferenceServ
       }
       if (parts[0] === 'transfers' && parts.length >= 2) {
         const id = parts[1];
+        if (m === 'POST' && parts[2] === 'complete' && state.received.has(id)) {
+          openOnce(`complete:${id}`, body);
+          return json(res, 200, { ok: true });
+        }
         const t = incoming.get(id);
         if (!t) return json(res, 404, { error: 'Transfer not found.' });
         if (m === 'GET' && parts.length === 2) return json(res, 200, { next: t.next });
@@ -154,6 +161,10 @@ export async function startReferenceServer(html?: string): Promise<ReferenceServ
           if (t.received !== t.size) return json(res, 409, { error: 'Transfer is incomplete.', next: t.next });
           state.received.set(id, { name: t.name, data: Buffer.concat(t.parts) });
           incoming.delete(id);
+          if (state.dropAfterComplete > 0) {
+            state.dropAfterComplete--;
+            return req.socket.destroy();
+          }
           return json(res, 200, { ok: true });
         }
         if (m === 'POST' && parts[2] === 'cancel') {

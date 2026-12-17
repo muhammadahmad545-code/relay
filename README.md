@@ -10,45 +10,6 @@ Relay is an Android app. The phone runs a small encrypted server on your local n
 
 Pick the file ending in **`-arm64-v8a.apk`**: that is the right one for almost every phone from the last several years. `-armeabi-v7a.apk` is for older 32-bit phones and `-x86_64.apk` for emulators and Chromebooks. Installed apps update themselves to the matching file.
 
-## What's new in 1.6
-
-- **No more lost transfers by accident:** leaving the Send or Receive screen while a file is still moving now asks first (*Keep going* / *Stop and leave*) instead of cancelling it silently.
-- **Progress you can read:** the big ring follows the bytes sent, so one large file moves smoothly instead of jumping from 0 to 100%, and each transfer shows the time left ("about 2 min left").
-
-## What's new in 1.5
-
-- **Updates keep going in the background:** after you tap Update you can leave the app or let the phone sleep; the download continues (progress is in the notification shade) and a notification says when it is ready to install. Opening the app picks it up where it is.
-- **Clearer Updates section:** Settings → Updates shows *Check for updates* with your version and the app's size, and a Check button. Release notes are tidied and hidden while downloading.
-
-## What's new in 1.4
-
-- **Appearance, your way:** Settings → Appearance. Pick the theme (system, light, dark), an accent from 12 presets or any colour with the colour picker, a background tone (neutral, warm, cool, tinted or pure black), the font (Inter, Manrope, Space Grotesk, Lora or the system font), text size and bold text, density, corner shape, depth (flat, soft shadows or glass), the navigation bar style and animations.
-- **Live preview:** the Appearance screen redraws itself with your choices before you press Apply, and Reset to default is one tap away. Custom colours are adjusted just enough to stay readable in both themes.
-- **Calmer motion when you want it:** reduced motion (or Android's Remove animations) turns sliding, scaling and springs into simple fades.
-
-## What's new in 1.3
-
-- **A real logo.** A paper plane leaving its sending device, on the launcher, the splash screen and the notification.
-- **Quick Settings tile.** Add *Relay receive* to the notification shade: one tap opens Receive and starts a session. The tile lights up while a session is running.
-- **Shortcuts on the app icon.** Long-press Relay for *Receive* and *Send*.
-- **App lock.** Optional fingerprint, face or screen-lock prompt when Relay opens. While it is on, Relay is hidden from screenshots and the recent-apps preview.
-- **Manage received files.** Share or delete a received file straight from History; History shows how much space received files use, and marks files you deleted.
-
-## What's new in 1.2
-
-- **Calmer, cleaner design:** plain surfaces, a docked tab bar, clear type and no distracting motion.
-- **Share to Relay:** share files or text from any app (Gallery, Files, WhatsApp, Chrome) and Relay opens Send with them already added.
-- **Tested end to end on every build:** an Android emulator runs the app like a user before any release.
-
-## What's new in 1.1
-
-- **Redesigned** with tab navigation, an animated aurora hero, weekly transfer stats and a first-run introduction.
-- **Transfers survive the background.** A foreground service with Wi-Fi and wake locks keeps a transfer running when the screen locks or you switch apps.
-- **Replay protection.** Every encrypted request carries a nonce the phone refuses to accept twice, and cancel/complete requests are now encrypted too.
-- **Robustness.** Abandoned uploads are reaped after a minute; at most four uploads run at once; disk space is reserved per transfer; a full disk says so.
-- **Laptop downloads stream to disk** in Chromium browsers, and every download reports back to the phone when it finishes or stops.
-- **Full-screen QR code**, tap a received file to open it, optional auto-copy of received text, history search and filters.
-
 ## What it does
 
 - **Phone to phone.** One phone shows a QR code, the other scans it and sends files of any type and size, or the text on its clipboard.
@@ -65,7 +26,7 @@ Pick the file ending in **`-arm64-v8a.apk`**: that is the right one for almost e
 |---|---|
 | Session key | Opening Receive generates a random 256-bit key. It is kept in memory and discarded when the screen closes. |
 | Phone to phone | The key travels inside the QR code, so it is never sent over the network. |
-| Laptop browser | The browser creates a P-256 key pair and shows the public key as a QR code. The phone scans it, performs ECDH and leaves the session key wrapped for that browser, for one pickup only. Someone listening on the network sees only public values. |
+| Laptop browser | The browser creates a P-256 key pair and shows the public key as a QR code. The phone scans it, performs ECDH and leaves the session key wrapped so that only that browser can open it, for three minutes. Someone listening on the network sees only public values. |
 | Every message | `nonce (12 bytes) ‖ ciphertext ‖ tag (16 bytes)`, with the purpose of the message (for example `chunk:<transfer>:<index>`) bound in as associated data, so a captured chunk cannot be replayed into another position or transfer. |
 | Requests | Each request carries a token derived from the key by SHA-256, compared in constant time. |
 | Scanned codes | The app only accepts pairing codes that point at private network addresses, so a malicious QR code cannot make it send files to the internet. |

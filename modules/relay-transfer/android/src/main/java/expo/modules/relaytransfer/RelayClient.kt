@@ -89,13 +89,27 @@ class RelayClient(baseUrl: String, private val key: ByteArray, private val isCan
         }
       }
       // Saving a multi-GB file into Downloads can take minutes on the receiver: allow for it.
-      val done = request("POST", "/api/transfers/$id/complete", RelayCrypto.seal(key, "complete:$id", "{}".toByteArray()), readTimeoutMs = 15 * 60 * 1000)
+      val done = finish(id)
       if (done.status != 200) throw RelayFailure(errorOf(done, "The other device could not save the file."))
       onProgress(size, size)
     } catch (e: Exception) {
       // Best effort: let the receiver discard the partial file.
       runCatching { request("POST", "/api/transfers/$id/cancel", RelayCrypto.seal(key, "cancel:$id", "{}".toByteArray())) }
       throw e
+    }
+  }
+
+  /** The last step survives a dropped connection too: asking again is safe, the receiver saves a file once. */
+  private fun finish(id: String): HttpResult {
+    var attempts = 0
+    while (true) {
+      if (cancelled) throw RelayCancelled()
+      try {
+        return request("POST", "/api/transfers/$id/complete", RelayCrypto.seal(key, "complete:$id", "{}".toByteArray()), readTimeoutMs = 15 * 60 * 1000)
+      } catch (e: IOException) {
+        if (++attempts > MAX_RETRIES) throw RelayFailure("Connection lost. Make sure both devices are still on the same network.", e)
+        Thread.sleep(400L * attempts * attempts)
+      }
     }
   }
 

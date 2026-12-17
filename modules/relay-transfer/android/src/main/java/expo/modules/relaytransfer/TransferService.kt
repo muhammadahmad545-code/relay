@@ -31,13 +31,14 @@ class TransferService : Service() {
       return
     }
     val wifi = applicationContext.getSystemService(WifiManager::class.java)
+    // Low-latency mode only works with the screen on, so use high-performance mode where Android still has it.
     @Suppress("DEPRECATION")
-    val mode = if (Build.VERSION.SDK_INT >= 29) WifiManager.WIFI_MODE_FULL_LOW_LATENCY else WifiManager.WIFI_MODE_FULL_HIGH_PERF
+    val mode = if (Build.VERSION.SDK_INT >= 34) WifiManager.WIFI_MODE_FULL_LOW_LATENCY else WifiManager.WIFI_MODE_FULL_HIGH_PERF
     wifiLock = wifi?.createWifiLock(mode, "relay:transfer")?.apply { setReferenceCounted(false); acquire() }
     wakeLock = getSystemService(PowerManager::class.java)?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "relay:transfer")?.apply {
       setReferenceCounted(false)
-      // Upper bound so a bug can never drain the battery forever. Sessions are capped well below this.
-      acquire(4 * 60 * 60 * 1000L)
+      // Upper bound so a bug can never drain the battery forever. Android ends sessions after six hours.
+      acquire(6 * 60 * 60 * 1000L + 5 * 60 * 1000L)
     }
   }
 

@@ -28,7 +28,7 @@ declare class RelayTransferModule extends NativeModule<RelayTransferModuleEvents
   /** Add Receive and Send to the launcher icon's long-press menu. */
   installShortcuts(): boolean;
   /** Text and files shared to Relay from another app, once per share; null when there is none. */
-  takeSharedItems(): { text: string | null; files: { uri: string; name: string; mime: string; size: number }[]; failed: string[] } | null;
+  takeSharedItems(): Promise<{ text: string | null; files: { uri: string; name: string; mime: string; size: number }[]; failed: string[] } | null>;
 }
 
 export default requireNativeModule<RelayTransferModule>('RelayTransfer');

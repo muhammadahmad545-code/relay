@@ -25,6 +25,7 @@ import { TransferRow } from '../components/TransferRow';
 import { QrScanner } from '../components/QrScanner';
 import { buildPairingUrl, parseLinkCode } from '../lib/pairing';
 import { deviceName } from '../lib/settings';
+import { useLock } from '@basalt/core/src/lock/LockGate';
 import { useRelay } from '../lib/store';
 
 interface Shared {
@@ -34,7 +35,7 @@ interface Shared {
   uri?: string;
 }
 
-type Phase = { status: 'starting' } | { status: 'error'; message: string } | { status: 'ready'; session: SessionInfo };
+type Phase = { status: 'starting' } | { status: 'error'; message: string; ended?: boolean } | { status: 'ready'; session: SessionInfo };
 
 export default function Receive() {
   useKeepAwake();
@@ -47,6 +48,7 @@ export default function Receive() {
   const [linking, setLinking] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const router = useRouter();
+  const lock = useLock();
   const { width } = useWindowDimensions();
   const sharedRef = React.useRef<Shared[]>([]);
   sharedRef.current = shared;
@@ -69,7 +71,7 @@ export default function Receive() {
   }, []);
 
   useEffect(() => {
-    const ended = RelayTransfer.addListener('onSessionEnded', (event) => setPhase({ status: 'error', message: event.reason }));
+    const ended = RelayTransfer.addListener('onSessionEnded', (event) => setPhase({ status: 'error', message: event.reason, ended: true }));
     return () => ended.remove();
   }, []);
 
@@ -86,6 +88,21 @@ export default function Receive() {
   }, [start]);
 
   const session = phase.status === 'ready' ? phase.session : null;
+
+  // Joining another Wi-Fi or turning on the hotspot changes this phone's address while the session
+  // stays open: keep the code and the address on screen up to date.
+  const addressKey = session?.addresses.join(' ');
+  const chosen = session?.addresses[addressIndex];
+  useEffect(() => {
+    if (addressKey == null) return;
+    const timer = setInterval(() => {
+      const addresses = RelayTransfer.getLocalAddresses();
+      if (addresses.join(' ') === addressKey) return;
+      setPhase((current) => (current.status === 'ready' ? { status: 'ready', session: { ...current.session, addresses } } : current));
+      setAddressIndex(Math.max(0, addresses.indexOf(chosen ?? '')));
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [addressKey, chosen]);
   const address = session?.addresses[Math.min(addressIndex, Math.max(0, (session?.addresses.length ?? 1) - 1))];
   const url = session && address ? buildPairingUrl(address, session.port, session.key) : null;
   const live = useMemo(() => Object.values(transfers).sort((a, b) => b.startedAt - a.startedAt), [transfers]);
@@ -98,7 +115,7 @@ export default function Receive() {
   const addFiles = async () => {
     setBusy(true);
     try {
-      const result = await DocumentPicker.getDocumentAsync({ multiple: true, copyToCacheDirectory: true });
+      const result = await lock.runExternal(() => DocumentPicker.getDocumentAsync({ multiple: true, copyToCacheDirectory: true }));
       if (result.canceled) return;
       const added: Shared[] = [];
       for (const asset of result.assets) {
@@ -170,9 +187,9 @@ export default function Receive() {
 
       {phase.status === 'error' ? (
         <Card style={{ gap: spacing.md }}>
-          <Text variant="heading">Could not start</Text>
+          <Text variant="heading">{phase.ended ? 'Session ended' : 'Could not start'}</Text>
           <Text color="textMuted">{phase.message}</Text>
-          <Button label="Try again" icon={RefreshCw} onPress={start} />
+          <Button label={phase.ended ? 'Start again' : 'Try again'} icon={RefreshCw} onPress={start} />
         </Card>
       ) : null}
 

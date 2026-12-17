@@ -1,5 +1,5 @@
 import { LockGate, useLock } from '@basalt/core/src/lock/LockGate';
-import { ErrorBoundary, Onboarding, ThemeProvider, ToastProvider, useBasaltFonts, useTheme } from '@basalt/core';
+import { ErrorBoundary, Onboarding, ThemeProvider, ToastProvider, useBasaltFonts, useTheme, useToast } from '@basalt/core';
 import { router } from 'expo-router';
 import { Stack } from 'expo-router/stack';
 import * as SplashScreen from 'expo-splash-screen';
@@ -30,6 +30,7 @@ function Navigator() {
   const [onboarded, setOnboarded] = onboardedSetting.use();
   const [locked] = lockSetting.use();
   const lock = useLock();
+  const toast = useToast();
 
   // With the lock on, keep Relay out of screenshots and the recent-apps preview.
   useEffect(() => {
@@ -43,13 +44,16 @@ function Navigator() {
   // Shared from another app (Android share sheet): open Send with the items already added.
   useEffect(() => {
     if (!onboarded) return;
-    const open = () => {
-      if (collectShare()) lock.whenUnlocked(() => setTimeout(() => router.push({ pathname: '/send', params: { shared: String(Date.now()) } }), 0));
+    const open = async () => {
+      // Copying a large video takes a moment: say so instead of looking stuck.
+      const slow = setTimeout(() => toast('Getting the shared files ready…'), 800);
+      const items = await collectShare().finally(() => clearTimeout(slow));
+      if (items) lock.whenUnlocked(() => setTimeout(() => router.push({ pathname: '/send', params: { shared: String(Date.now()) } }), 0));
     };
-    open();
+    void open();
     let sub: { remove: () => void } | null = null;
     try {
-      sub = RelayTransfer.addListener('onShare', open);
+      sub = RelayTransfer.addListener('onShare', () => void open());
     } catch {
       sub = null;
     }

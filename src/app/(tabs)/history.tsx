@@ -8,6 +8,7 @@ import HistoryIcon from 'lucide-react-native/icons/rotate-ccw-clock';
 import Trash2 from 'lucide-react-native/icons/trash';
 import React, { useCallback, useMemo, useState } from 'react';
 import { Alert, View } from 'react-native';
+import { LIST_LIMIT } from '../../lib/history';
 import type { HistoryEntry } from '../../lib/history';
 import { openReceived } from '../../lib/open';
 import RelayTransfer from '../../../modules/relay-transfer';
@@ -43,17 +44,7 @@ export default function History() {
     });
   }, [history, filter, search]);
 
-  const totals = useMemo(() => {
-    const done = history.filter((h) => h.status === 'done');
-    const kept = done.filter((h) => h.direction === 'in' && h.savedUri);
-    return {
-      files: done.length,
-      bytes: done.reduce((n, h) => n + h.size, 0),
-      failed: history.length - done.length,
-      keptCount: kept.length,
-      keptBytes: kept.reduce((n, h) => n + h.size, 0),
-    };
-  }, [history]);
+  const totals = useRelay((s) => s.totals);
 
   const missing = (entry: HistoryEntry): boolean => {
     try {
@@ -73,11 +64,9 @@ export default function History() {
 
   const share = (entry: HistoryEntry) => {
     if (!entry.savedUri || missing(entry)) return;
-    try {
-      void lock.runExternal(async () => RelayTransfer.shareReceived(entry.savedUri!, '*/*'));
-    } catch (error) {
-      toast(toMessage(error, 'Could not share that file.'), 'danger');
-    }
+    lock
+      .runExternal(async () => RelayTransfer.shareReceived(entry.savedUri!, '*/*'))
+      .catch((error) => toast(toMessage(error, 'Could not share that file.'), 'danger'));
   };
 
   const remove = (entry: HistoryEntry) => {
@@ -153,7 +142,7 @@ export default function History() {
         <EmptyState icon={HistoryIcon} title={history.length ? 'Nothing matches' : 'Nothing here yet'} message={history.length ? 'Try another filter or name.' : 'Every file you send or receive is logged here.'} />
       ) : (
         <Card style={{ paddingVertical: spacing.xs }}>
-          {shown.slice(0, 300).map((entry, i) => {
+          {shown.map((entry, i) => {
             const failed = entry.status === 'failed';
             const openable = !failed && entry.direction === 'in' && !!entry.savedUri;
             const gone = !failed && entry.direction === 'in' && !entry.savedUri;
@@ -185,6 +174,11 @@ export default function History() {
           })}
         </Card>
       )}
+      {totals.files + totals.failed > LIST_LIMIT ? (
+        <Text variant="caption" color="textMuted" align="center">
+          Showing the newest {LIST_LIMIT} transfers. The totals above count all of them.
+        </Text>
+      ) : null}
       {history.length > 0 ? <Button label="Clear history" icon={Trash2} variant="danger" onPress={confirmClear} /> : null}
     </Screen>
   );

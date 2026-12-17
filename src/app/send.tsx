@@ -179,7 +179,7 @@ export default function Send() {
         ) : undefined
       }
     >
-      <Header title="Send" subtitle={hasPayload ? `${files.length} file${files.length === 1 ? '' : 's'}${text != null ? ' + text' : ''} · ${formatBytes(totalBytes)}` : 'Phone to phone'} onBack={() => router.back()} />
+      <Header title="Send" subtitle={files.length > 0 ? `${files.length} file${files.length === 1 ? '' : 's'}${text != null ? ' + text' : ''} · ${formatBytes(totalBytes)}` : text != null ? 'Text, ready to send' : 'Phone to phone'} onBack={() => router.back()} />
 
       {step.name === 'pick' ? (
         <>
@@ -262,7 +262,7 @@ export default function Send() {
                 {step.name === 'sending'
                   ? `Sending · ${Math.round(overallProgress(outgoing) * 100)}% · encrypted`
                   : step.failed === 0
-                    ? `All ${step.sent} item${step.sent === 1 ? '' : 's'} delivered`
+                    ? (step.sent === 1 ? 'Delivered' : `All ${step.sent} items delivered`)
                     : `${step.sent} delivered, ${step.failed} failed`}
               </Text>
             </View>

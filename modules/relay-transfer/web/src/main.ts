@@ -158,6 +158,7 @@ function start() {
   // ---- sending to the phone ----------------------------------------------------------------
   const queue: (() => Promise<void>)[] = [];
   let running = false;
+  let downloading = 0;
   async function drain() {
     if (running) return;
     running = true;
@@ -213,19 +214,25 @@ function start() {
       pickEl.click();
     }
   };
-  for (const type of ['dragenter', 'dragover']) {
-    dropEl.addEventListener(type, (e) => {
-      e.preventDefault();
-      dropEl.classList.add('over');
-    });
-  }
-  for (const type of ['dragleave', 'drop']) {
-    dropEl.addEventListener(type, (e) => {
-      e.preventDefault();
-      dropEl.classList.remove('over');
-    });
-  }
-  dropEl.addEventListener('drop', (e) => Array.from(e.dataTransfer?.files ?? []).forEach(enqueue));
+  // The whole page accepts drops: a file let go just outside the box would otherwise replace this page.
+  const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Files');
+  window.addEventListener('dragover', (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    dropEl.classList.add('over');
+  });
+  window.addEventListener('dragleave', (e) => {
+    if (!e.relatedTarget) dropEl.classList.remove('over');
+  });
+  window.addEventListener('drop', (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    dropEl.classList.remove('over');
+    Array.from(e.dataTransfer?.files ?? []).forEach(enqueue);
+  });
+  window.addEventListener('beforeunload', (e) => {
+    if (running || downloading > 0) e.preventDefault();
+  });
   window.addEventListener('paste', (e) => {
     if (document.activeElement === textInput) return;
     Array.from(e.clipboardData?.files ?? []).forEach(enqueue);
@@ -285,6 +292,7 @@ function start() {
     row.action.onclick = async () => {
       if (controller) return controller.abort();
       controller = new AbortController();
+      downloading++;
       row.action.textContent = 'Cancel';
       row.root.dataset.state = '';
       const progress = (bytes: number, total: number) => {
@@ -329,6 +337,7 @@ function start() {
         row.meta.textContent = message;
       }
       controller = null;
+      downloading--;
       row.action.textContent = 'Download';
     };
     return row.root;

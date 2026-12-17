@@ -34,6 +34,8 @@ private class Incoming(
   var nextIndex = 0
   var received = 0L
   var finished = false
+  /** The file is safely in Downloads. */
+  var saved = false
   var lastActivity = System.currentTimeMillis()
 }
 
@@ -75,6 +77,8 @@ class RelayServer(
   private val downloads = ConcurrentHashMap<String, Download>()
   private val knownPeers = ConcurrentHashMap.newKeySet<String>()
   private val pairings = ConcurrentHashMap<String, Pair<Long, RelayCrypto.LinkResponse>>()
+  /** Transfers already saved, so a repeated "complete" gets the same good answer. */
+  private val completed = ConcurrentHashMap.newKeySet<String>()
   /** Nonces of every message accepted this session: a captured message can never be replayed. */
   private val seenNonces = java.util.Collections.synchronizedSet(HashSet<String>())
   private var reaper: ScheduledExecutorService? = null
@@ -244,7 +248,7 @@ class RelayServer(
   private fun createTransfer(session: IHTTPSession, peer: String): Response {
     val meta = JSONObject(String(openOnce("meta", readBody(session, 64 * 1024)), Charsets.UTF_8))
     val size = meta.getLong("size")
-    if (size < 0) throw HttpError(Response.Status.BAD_REQUEST, "Bad file size.")
+    if (size < 0 || size > Long.MAX_VALUE / 4) throw HttpError(Response.Status.BAD_REQUEST, "Bad file size.")
     if (incoming.values.count { !it.finished } >= MAX_ACTIVE_INCOMING) {
       throw HttpError(Response.Status.SERVICE_UNAVAILABLE, "The phone is already receiving $MAX_ACTIVE_INCOMING files. Try again when one finishes.")
     }
@@ -309,9 +313,12 @@ class RelayServer(
 
   private fun completeTransfer(session: IHTTPSession, id: String): Response {
     openOnce("complete:$id", readBody(session, 1024))
+    // The sender asks again when the connection dropped before our answer arrived: the file is already here.
+    if (id in completed) return plainJson(Response.Status.OK, JSONObject().put("ok", true))
     val transfer = incoming[id] ?: throw HttpError(Response.Status.NOT_FOUND, "Transfer not found.")
     synchronized(transfer) {
-      if (transfer.finished) return plainJson(Response.Status.OK, JSONObject().put("ok", true))
+      if (transfer.saved) return plainJson(Response.Status.OK, JSONObject().put("ok", true))
+      if (transfer.finished) throw HttpError(Response.Status.INTERNAL_ERROR, "The phone could not save the file.")
       if (transfer.received != transfer.size || transfer.nextIndex != transfer.totalChunks) {
         throw HttpError(Response.Status.CONFLICT, "Transfer is incomplete.", JSONObject().put("next", transfer.nextIndex))
       }
@@ -321,6 +328,8 @@ class RelayServer(
         stream.close()
         val saved = RelayFiles.saveToDownloads(context, transfer.temp, transfer.name, transfer.mime)
         transfer.finished = true
+        transfer.saved = true
+        completed.add(id)
         emitTransfer(transfer, "done", null, saved.toString())
       } catch (e: Exception) {
         transfer.finished = true

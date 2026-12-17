@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
     tags: ['v*']
+    # Text, pictures and the screenshot script do not change the app. (Tag builds ignore this filter.)
+    paths-ignore: ['**.md', 'docs/**', 'LICENSE', 'scripts/screenshots.sh', 'scripts/laptop.mjs', '.github/workflows/screenshots.yml']
   pull_request:
 
 permissions:
@@ -122,6 +124,8 @@ jobs:
     needs: apk
     if: ${{ !startsWith(github.ref, 'refs/tags/') }}
     runs-on: ubuntu-latest
+    # Stop a stuck emulator instead of waiting 6 hours.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
